@@ -1,6 +1,7 @@
 // 纯统计函数：只吃数组、只吐数字和对象。
 // 不碰 DOM、不碰 localStorage、不读系统时间——因此可以完整单测。
 import type {
+  AllTimeTotals,
   EconomySegment,
   EconomySummary,
   FuelRecord,
@@ -82,10 +83,27 @@ export function barHeights(months: MonthBucket[]): number[] {
   return months.map((m) => m.total / max)
 }
 
+/** 全部历史记录的合计、次数、平均每次及最早记录年月。无记录时数值全为 0、firstMonth 为 null。 */
+export function allTimeTotal(records: FuelRecord[]): AllTimeTotals {
+  let cents = 0
+  let count = 0
+  let firstMonth: string | null = null
+  for (const r of records) {
+    cents += toCents(r.amount)
+    count += 1
+    const ym = monthKey(r.date)
+    if (firstMonth === null || ym < firstMonth) {
+      firstMonth = ym
+    }
+  }
+  const avg = count === 0 ? 0 : fromCents(Math.round(cents / count))
+  return { total: fromCents(cents), count, avg, firstMonth }
+}
+
 /**
- * 概览卡要显示的两个数字。
+ * 概览卡要显示的三组数字。
  *
- * 本月卡恒定看「真实的当前月」；本年卡**跟随年份选择器**。
+ * 本月卡恒定看「真实的当前月」；本年卡**跟随年份选择器**；累计卡恒定汇总全部历史记录。
  * 这一点是 spec §7 明确定的：「年份选择器切换 → 概览卡「本年」跟随更新」。
  * 若本年卡不跟随，用户切到某个年份做同比时，看到的会是另一个年份的总额
  * ——而同比正是这个选择器存在的全部理由。
@@ -110,6 +128,7 @@ export function summaryCards(
   return {
     month: realMonth,
     year: { total: summary.total, count: summary.count, avg },
+    allTime: allTimeTotal(records),
     isCurrentYear: selectedYear === now.getFullYear(),
   }
 }

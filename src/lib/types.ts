@@ -41,15 +41,22 @@ export type EconomySummary = {
 /** 一段时间的汇总。无记录时三项全为 0，绝不是 NaN。 */
 export type Totals = { total: number; count: number; avg: number }
 
+/** 全部历史记录的汇总。无记录时三项数值全为 0，firstMonth 为 null。 */
+export type AllTimeTotals = Totals & {
+  /** 最早一条记录的年月 "YYYY-MM"；无记录时为 null */
+  firstMonth: string | null
+}
+
 /** 某一个月在年度汇总里的一项。 */
 export type MonthBucket = { month: number; total: number; count: number }
 
 export type YearSummary = { total: number; count: number; months: MonthBucket[] }
 
-/** 概览卡要显示的两个数字。 */
+/** 概览卡要显示的三组数字。 */
 export type SummaryCards = {
   month: Totals
   year: Totals
+  allTime: AllTimeTotals
   /** 所选年份是否就是当前年份（决定卡片标题写「本年」还是具体年份） */
   isCurrentYear: boolean
 }

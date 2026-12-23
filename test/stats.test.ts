@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  monthKey, monthlyTotal, yearlySummary, allYears, barHeights, summaryCards,
+  monthKey, monthlyTotal, yearlySummary, allYears, allTimeTotal, barHeights, summaryCards,
   economySegments, economySummary, odometerBounds, segmentPer100km,
 } from '../src/lib/stats.ts';
 
@@ -167,12 +167,46 @@ test('summaryCards：无记录时全零，不产生 NaN', () => {
   const c = summaryCards([], 2026, NOW);
   assert.deepEqual(c.month, { total: 0, count: 0, avg: 0 });
   assert.deepEqual(c.year, { total: 0, count: 0, avg: 0 });
+  assert.deepEqual(c.allTime, { total: 0, count: 0, avg: 0, firstMonth: null });
   assert.ok(!Number.isNaN(c.year.avg));
+  assert.ok(!Number.isNaN(c.allTime.avg));
 });
 
 test('summaryCards：本年平均金额走整数分，与项目不变量一致', () => {
   const records = [rec('2026-01-01', 100), rec('2026-01-02', 100), rec('2026-01-03', 100.01)];
   assert.equal(summaryCards(records, 2026, new Date(2026, 0, 5)).year.avg, 100);
+});
+
+test('summaryCards：累计卡汇总全部历史记录且不受所选年份影响', () => {
+  const expected = { total: 1100, count: 2, avg: 550, firstMonth: '2025-03' };
+  assert.deepEqual(summaryCards(CARDS, 2026, NOW).allTime, expected);
+  assert.deepEqual(summaryCards(CARDS, 2025, NOW).allTime, expected);
+});
+
+test('allTimeTotal：空数组返回全零且 firstMonth 为 null', () => {
+  const r = allTimeTotal([]);
+  assert.deepEqual(r, { total: 0, count: 0, avg: 0, firstMonth: null });
+  assert.ok(!Number.isNaN(r.avg));
+});
+
+test('allTimeTotal：跨年乱序记录准确汇总并取最早年月', () => {
+  const records = [
+    rec('2026-10-15', 300),
+    rec('2024-03-08', 250.5),
+    rec('2025-07-01', 349.5),
+  ];
+  assert.deepEqual(allTimeTotal(records), {
+    total: 900,
+    count: 3,
+    avg: 300,
+    firstMonth: '2024-03',
+  });
+});
+
+test('allTimeTotal：浮点金额累加不漂移，均额按分四舍五入', () => {
+  assert.equal(allTimeTotal([rec('2025-01-01', 0.1), rec('2026-02-01', 0.2)]).total, 0.3);
+  const records = [rec('2025-01-01', 100), rec('2026-01-02', 100), rec('2026-01-03', 100.01)];
+  assert.equal(allTimeTotal(records).avg, 100);
 });
 
 // ---- 油耗 ----
